@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 150" width="500" height="150">
+  <!-- Left Symbol -->
+  <path d="M40 120 C30 80, 60 40, 90 20 C80 60, 70 100, 40 120 Z" fill="#0f172a"/>
+  <path d="M40 120 C70 100, 100 70, 120 40 C100 90, 80 130, 40 120 Z" fill="#1fa8a1"/>
+  
+  <!-- Text -->
+  <text x="150" y="100" font-family="Segoe UI, sans-serif" font-size="60" font-weight="700" fill="#0f172a">
+    ByteWave
+  </text>
+</svg>
