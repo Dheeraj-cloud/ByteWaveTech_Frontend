@@ -287,16 +287,6 @@ export default function App() {
                     }}
                   />
                 </Fade>
-                <Typography
-                  variant="subtitle2"
-                  sx={{
-                    color: "text.secondary",
-                    fontWeight: 600,
-                    letterSpacing: "0.5px",
-                  }}
-                >
-                  ByteWave Techno Solutions
-                </Typography>
               </Stack>
 
               {/* Desktop Menu */}
