@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<svg height="150" viewBox="0 0 500 150" width="500" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="bytewaveGradient" x1="0%" x2="100%" y1="0%" y2="100%">
+<stop offset="0%" style="stop-color:#7C3AED;stop-opacity:1"/>
+<stop offset="100%" style="stop-color:#14B8A6;stop-opacity:1"/>
+</linearGradient></defs>
+<!-- Left Symbol -->
+<path d="M40 120 C30 80, 60 40, 90 20 C80 60, 70 100, 40 120 Z" fill="url(#bytewaveGradient)"/>
+<path d="M40 120 C70 100, 100 70, 120 40 C100 90, 80 130, 40 120 Z" fill="url(#bytewaveGradient)"/>
+<!-- Text -->
+<text fill="url(#bytewaveGradient)" font-family="Segoe UI, sans-serif" font-size="60" font-weight="700" x="150" y="100">
+    ByteWave
+  </text>
+</svg>

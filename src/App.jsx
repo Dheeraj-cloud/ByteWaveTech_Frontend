@@ -1,21 +1,24 @@
-import React, { useMemo, useState, useRef, useEffect } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ThemeProvider,
   createTheme,
   CssBaseline,
   AppBar,
   Toolbar,
-  Typography,
   Container,
+  Box,
+  Typography,
   Button,
   IconButton,
-  Box,
   Grid,
   Paper,
   Stack,
-  Drawer,
   Snackbar,
   Alert,
+  TextField,
+  Tooltip,
+  Drawer,
+  Fade,
 } from "@mui/material";
 import {
   Brightness4 as DarkModeIcon,
@@ -25,637 +28,599 @@ import {
   Language as WebIcon,
   Psychology as AIIcon,
   Hub as BlockchainIcon,
+  Menu as MenuIcon,
 } from "@mui/icons-material";
-import Logo from "./assets/bytewave_logo_final.svg";
+import { motion } from "framer-motion";
+import LogoLight from "./assets/bytewave_logo_final.svg";
+import LogoDark from "./assets/bytewave_logo_dark_gradient_clean.svg";
+import "./index.css";
 
-/**
- * DraggableWhatsApp component:
- * - Drag anywhere (pointer events)
- * - Click opens WhatsApp using wa.me link
- * - Prevents accidental clicks when drag occurs
- * - Saves position in localStorage
- */
-function DraggableWhatsApp({ phone = "9341622515" }) {
-  const WA_NUMBER = phone;
-  const [pos, setPos] = useState({ x: 0, y: 0 });
-  const [size, setSize] = useState(65);
-  const startPos = useRef({ x: 0, y: 0 });
-  const startMouse = useRef({ x: 0, y: 0 });
-  const dragging = useRef(false);
-  const moved = useRef(false);
+/* =========================================================
+   Interactive Parallax Gradient Background
+   ========================================================= */
+function GradientParallax() {
+  const canvasRef = useRef(null);
+  const mouse = useRef({ x: 0, y: 0 });
+  const animRef = useRef();
 
-  // Responsive size
   useEffect(() => {
-    const handleResize = () => {
-      let newSize = 65;
-      if (window.innerWidth < 480) newSize = 50;
-      else if (window.innerWidth < 768) newSize = 58;
-      setSize(newSize);
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    let width = (canvas.width = window.innerWidth);
+    let height = (canvas.height = window.innerHeight);
 
-      setPos((prev) => ({
-        x: Math.min(prev.x, window.innerWidth - newSize - 20),
-        y: Math.min(prev.y, window.innerHeight - newSize - 20),
-      }));
+    const colors = [
+      [124, 58, 237],
+      [20, 184, 166],
+      [99, 102, 241],
+    ];
+
+    const points = Array.from({ length: 3 }).map((_, i) => ({
+      baseX: width / 2 + i * 150 - 150,
+      baseY: height / 2,
+      angle: Math.random() * Math.PI * 2,
+      radius: 200 + Math.random() * 100,
+      speed: 0.0015 + Math.random() * 0.0007,
+    }));
+
+    const resize = () => {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
     };
-    handleResize();
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
+    window.addEventListener("resize", resize);
+
+    const onMouseMove = (e) => {
+      mouse.current.x = e.clientX / width - 0.5;
+      mouse.current.y = e.clientY / height - 0.5;
+    };
+    window.addEventListener("mousemove", onMouseMove);
+
+    const onScroll = () => {
+      mouse.current.y = window.scrollY / document.body.scrollHeight - 0.3;
+    };
+    window.addEventListener("scroll", onScroll);
+
+    const draw = () => {
+      ctx.clearRect(0, 0, width, height);
+      const grad = ctx.createLinearGradient(0, 0, width, height);
+      grad.addColorStop(0, "rgba(124,58,237,0.15)");
+      grad.addColorStop(1, "rgba(20,184,166,0.15)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, width, height);
+
+      points.forEach((p, i) => {
+        p.angle += p.speed;
+        const mx = mouse.current.x * 120;
+        const my = mouse.current.y * 80;
+        const x = width / 2 + Math.sin(p.angle + i) * p.radius + mx;
+        const y =
+          height / 2 + Math.cos(p.angle + i * 2) * (p.radius * 0.6) + my;
+        const gradient = ctx.createRadialGradient(x, y, 0, x, y, 400);
+        gradient.addColorStop(
+          0,
+          `rgba(${colors[i][0]},${colors[i][1]},${colors[i][2]},0.35)`
+        );
+        gradient.addColorStop(1, "transparent");
+        ctx.fillStyle = gradient;
+        ctx.beginPath();
+        ctx.arc(x, y, 400, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      animRef.current = requestAnimationFrame(draw);
+    };
+    draw();
+
+    return () => {
+      cancelAnimationFrame(animRef.current);
+      window.removeEventListener("resize", resize);
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("scroll", onScroll);
+    };
   }, []);
 
-  // Default bottom-right
-  useEffect(() => {
-    const padding = 20;
-    setPos({
-      x: window.innerWidth - size - padding,
-      y: window.innerHeight - size - padding,
-    });
-  }, [size]);
-
-  const onDown = (e) => {
-    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-
-    startMouse.current = { x: clientX, y: clientY };
-    startPos.current = { x: pos.x, y: pos.y };
-    dragging.current = true;
-    moved.current = false;
-
-    document.addEventListener("mousemove", onMove);
-    document.addEventListener("mouseup", onUp);
-    document.addEventListener("touchmove", onMove);
-    document.addEventListener("touchend", onUp);
-  };
-
-  const onMove = (e) => {
-    if (!dragging.current) return;
-
-    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-
-    const dx = clientX - startMouse.current.x;
-    const dy = clientY - startMouse.current.y;
-
-    if (Math.abs(dx) > 5 || Math.abs(dy) > 5) {
-      moved.current = true;
-    }
-
-    if (moved.current) {
-      let newX = startPos.current.x + dx;
-      let newY = startPos.current.y + dy;
-
-      newX = Math.max(10, Math.min(newX, window.innerWidth - size - 10));
-      newY = Math.max(10, Math.min(newY, window.innerHeight - size - 10));
-
-      setPos({ x: newX, y: newY });
-    }
-  };
-
-  const onUp = () => {
-    dragging.current = false;
-
-    document.removeEventListener("mousemove", onMove);
-    document.removeEventListener("mouseup", onUp);
-    document.removeEventListener("touchmove", onMove);
-    document.removeEventListener("touchend", onUp);
-
-    // Snap only if moved
-    if (moved.current) {
-      setPos((prev) => ({
-        x:
-          prev.x + size / 2 < window.innerWidth / 2
-            ? 15
-            : window.innerWidth - size - 15,
-        y: prev.y,
-      }));
-    }
-  };
-
-  const handleClick = (e) => {
-    if (moved.current) {
-      // Prevent WhatsApp open if it was a drag
-      e.preventDefault();
-      moved.current = false;
-    }
-  };
-
-  const waHref = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(
-    "Hi ByteWave Team, I want to discuss a project!"
-  )}`;
-
   return (
-    <Box
-      onMouseDown={onDown}
-      onTouchStart={onDown}
-      sx={{
-        position: "fixed",
-        left: pos.x,
-        top: pos.y,
-        zIndex: 2000,
-        cursor: "grab",
-        touchAction: "none",
+    <canvas
+      ref={canvasRef}
+      style={{
+        position: "absolute",
+        top: 0,
+        left: 0,
+        width: "100%",
+        height: "100%",
+        zIndex: 0,
+        opacity: 0.9,
       }}
-    >
+    />
+  );
+}
+
+/* =========================================================
+   WhatsApp Floating Button
+   ========================================================= */
+function WhatsAppButton({ phone = "9341622515" }) {
+  const waHref = `https://wa.me/${phone}?text=${encodeURIComponent(
+    "Hi ByteWave — I want to discuss a project"
+  )}`;
+  return (
+    <Tooltip title="Chat with us on WhatsApp" arrow>
       <a
         href={waHref}
         target="_blank"
         rel="noopener noreferrer"
-        onClick={handleClick}
         style={{
-          display: "flex",
-          width: size,
-          height: size,
+          position: "fixed",
+          right: 22,
+          bottom: 22,
+          width: 64,
+          height: 64,
           borderRadius: "50%",
-          backgroundColor: "#25D366",
+          display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          position: "relative",
-          boxShadow: "0 6px 12px rgba(0,0,0,0.25)",
-          animation: "pulse 2s infinite",
+          background: "linear-gradient(180deg,#25D366 0%,#128C7E 100%)",
+          boxShadow: "0 12px 30px rgba(0,0,0,0.4)",
+          zIndex: 9999,
+          animation: "pulse-whatsapp 2.4s infinite",
         }}
       >
         <img
           src="https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg"
           alt="WhatsApp"
-          style={{ width: size * 0.55, height: size * 0.55 }}
-          draggable={false}
+          style={{ width: 34, filter: "brightness(0) invert(1)" }}
         />
-        {/* Notification Badge */}
-        <span
-          style={{
-            position: "absolute",
-            top: 6,
-            right: 6,
-            backgroundColor: "red",
-            color: "white",
-            fontSize: size < 60 ? 10 : 12,
-            fontWeight: "bold",
-            borderRadius: "50%",
-            width: size < 60 ? 16 : 20,
-            height: size < 60 ? 16 : 20,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            pointerEvents: "none",
-          }}
-        >
-          1
-        </span>
       </a>
-    </Box>
+    </Tooltip>
   );
 }
 
+/* =========================================================
+   Main App Component
+   ========================================================= */
 export default function App() {
+  const [mode, setMode] = useState("dark");
+  const [snackOpen, setSnackOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [mode, setMode] = useState("light");
-  const [snackbarOpen, setSnackbarOpen] = useState(false);
 
-  // Custom theme with smooth backgrounds
   const theme = useMemo(
     () =>
       createTheme({
         palette: {
           mode,
-          ...(mode === "light"
+          primary: { main: "#7c3aed" },
+          secondary: { main: "#14b8a6" },
+          ...(mode === "dark"
             ? {
-                background: { default: "#ffffff", paper: "#ffffff" },
-                text: { primary: "#111", secondary: "#444" },
+                background: { default: "#0b0b12", paper: "#121625" },
+                text: { primary: "#fff", secondary: "#b7c4d3" },
               }
             : {
-                background: { default: "#1e293b", paper: "#273449" }, // dark blue-gray
-                text: { primary: "#f1f5f9", secondary: "#cbd5e1" },
+                background: { default: "#fff", paper: "#f9fafc" },
+                text: { primary: "#111", secondary: "#444" },
               }),
-          primary: { main: "#2563eb" },
-          secondary: { main: "#00bcd4" },
         },
         typography: {
           fontFamily: "'Inter', sans-serif",
-          h2: { fontWeight: 700 },
-          h3: { fontWeight: 700 },
-          h4: { fontWeight: 600 },
+          h2: { fontWeight: 800 },
+          button: { textTransform: "none", fontWeight: 700 },
         },
       }),
     [mode]
   );
 
+  const handleContact = async (e) => {
+    e.preventDefault();
+    setSubmitting(true);
+    await new Promise((r) => setTimeout(r, 800));
+    setSubmitting(false);
+    setSnackOpen(true);
+    e.target.reset();
+  };
+
+  const scrollToSection = (id) => {
+    const section = document.getElementById(id);
+    if (section) {
+      const yOffset = -80;
+      const y = section.getBoundingClientRect().top + window.scrollY + yOffset;
+      window.scrollTo({ top: y, behavior: "smooth" });
+    }
+  };
+
   const services = [
-    { name: "Android", icon: <AndroidIcon fontSize="large" /> },
-    { name: "iOS", icon: <AppleIcon fontSize="large" /> },
-    { name: "Web", icon: <WebIcon fontSize="large" /> },
-    { name: "AI", icon: <AIIcon fontSize="large" /> },
-    { name: "Blockchain", icon: <BlockchainIcon fontSize="large" /> },
+    {
+      name: "AI & MLOps",
+      desc: "Production-grade pipelines and automation.",
+      icon: <AIIcon />,
+    },
+    {
+      name: "Blockchain & Security",
+      desc: "Smart contracts and decentralized systems.",
+      icon: <BlockchainIcon />,
+    },
+    {
+      name: "Cloud & DevOps",
+      desc: "Cloud-native architecture, CI/CD, and scaling.",
+      icon: <AppleIcon />,
+    },
+    {
+      name: "Mobile Apps",
+      desc: "Cross-platform, lightning-fast mobile apps.",
+      icon: <AndroidIcon />,
+    },
+    {
+      name: "Web & APIs",
+      desc: "Modern full-stack web systems built to scale.",
+      icon: <WebIcon />,
+    },
   ];
 
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-
-      {/* Navbar */}
-      {/* Navbar */}
-      <AppBar position="fixed" color="default" elevation={1}>
-        <Toolbar sx={{ display: "flex", justifyContent: "space-between" }}>
-          {/* Logo */}
-          <Stack direction="row" spacing={2} alignItems="center">
-            <img src={Logo} alt="ByteWave" style={{ height: "40px" }} />
-          </Stack>
-
-          {/* Desktop Menu */}
-          <Stack
-            direction="row"
-            spacing={3}
-            alignItems="center"
-            sx={{ display: { xs: "none", sm: "flex" } }}
-          >
-            <Button href="#services" color="inherit">
-              Services
-            </Button>
-            <Button href="#about" color="inherit">
-              About
-            </Button>
-            <Button href="#contact" color="inherit">
-              Contact
-            </Button>
-            <IconButton
-              onClick={() => setMode(mode === "light" ? "dark" : "light")}
-            >
-              {mode === "light" ? <DarkModeIcon /> : <LightModeIcon />}
-            </IconButton>
-          </Stack>
-
-          {/* Mobile Hamburger */}
-          <Box sx={{ display: { xs: "flex", sm: "none" } }}>
-            <IconButton onClick={() => setDrawerOpen(true)}>
-              <DarkModeIcon sx={{ mr: 1 }} />
-              <span style={{ fontSize: "1.5rem" }}>☰</span>
-            </IconButton>
-          </Box>
-        </Toolbar>
-      </AppBar>
-
-      {/* Drawer for mobile */}
-      <Drawer
-        anchor="right"
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-      >
-        <Box sx={{ width: 220, p: 2 }}>
-          <Stack spacing={2}>
-            <Button href="#services" onClick={() => setDrawerOpen(false)}>
-              Services
-            </Button>
-            <Button href="#about" onClick={() => setDrawerOpen(false)}>
-              About
-            </Button>
-            <Button href="#contact" onClick={() => setDrawerOpen(false)}>
-              Contact
-            </Button>
-            <Button
-              onClick={() => {
-                setMode(mode === "light" ? "dark" : "light");
-                setDrawerOpen(false);
-              }}
-            >
-              Toggle {mode === "light" ? "Dark" : "Light"} Mode
-            </Button>
-          </Stack>
-        </Box>
-      </Drawer>
-
-      {/* Hero Section */}
-      <Box
-        component="section"
-        id="hero"
-        sx={{
-          position: "relative",
-          minHeight: "100vh",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          textAlign: "center",
-          color: "white",
-          pt: 10,
-          background: "linear-gradient(135deg, #1e3a8a, #2563eb, #00bcd4)",
-          overflow: "hidden",
-        }}
-      >
-        {/* Animated glowing circles */}
-        <Box
-          sx={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            width: "100%",
-            height: "100%",
-            zIndex: 0,
-            overflow: "hidden",
-            "&::before, &::after": {
-              content: '""',
-              position: "absolute",
-              borderRadius: "50%",
-              background: "rgba(255, 255, 255, 0.12)",
-              animation: "float 12s infinite ease-in-out alternate",
-            },
-            "&::before": {
-              width: "300px",
-              height: "300px",
-              top: "20%",
-              left: "10%",
-            },
-            "&::after": {
-              width: "400px",
-              height: "400px",
-              bottom: "15%",
-              right: "15%",
-              animationDuration: "18s",
-            },
-          }}
-        />
-
-        {/* Hero Content */}
-        <Container maxWidth="md" sx={{ position: "relative", zIndex: 1 }}>
-          <Typography variant="h2" gutterBottom>
-            Engineering Digital Transformation
-          </Typography>
-          <Typography variant="h6" paragraph>
-            AI • Blockchain • Cloud • Code
-            <br />
-            We build scalable solutions to future-proof enterprises.
-          </Typography>
-          <Button
-            variant="contained"
-            size="large"
-            sx={{ mt: 3 }}
-            href="#contact"
-          >
-            Get In Touch
-          </Button>
-        </Container>
-      </Box>
-
-      {/* Services Section */}
-      <Box component="section" id="services" sx={{ py: 10 }}>
-        <Container maxWidth="lg">
-          <Typography variant="h3" align="center" gutterBottom>
-            Our Services
-          </Typography>
-          <Grid container spacing={4} sx={{ mt: 4 }}>
-            {services.map((s, i) => (
-              <Grid item xs={12} sm={6} md={4} key={i}>
-                <Paper
-                  elevation={3}
-                  sx={{
-                    p: 4,
-                    textAlign: "center",
-                    transition: "0.3s",
-                    "&:hover": { transform: "translateY(-5px)" },
-                    backgroundColor:
-                      theme.palette.mode === "light" ? "#fff" : undefined,
-                  }}
-                >
-                  <Box color="primary.main" mb={2}>
-                    {s.icon}
-                  </Box>
-                  <Typography variant="h5" gutterBottom>
-                    {s.name}
-                  </Typography>
-                  <Typography variant="body1" color="text.secondary">
-                    Expert {s.name} solutions tailored for scalability and
-                    innovation.
-                  </Typography>
-                </Paper>
-              </Grid>
-            ))}
-          </Grid>
-        </Container>
-      </Box>
-
-      {/* About Section (creative CSS block) */}
-      <Box
-        component="section"
-        id="about"
-        sx={{
-          py: 10,
-          backgroundColor: mode === "light" ? "grey.50" : "grey.900",
-        }}
-      >
-        <Container maxWidth="lg">
-          <Grid container spacing={6} alignItems="center">
-            {/* Creative CSS Blockchain/AI Network */}
-            <Grid item xs={12} md={6}>
-              <Box
-                sx={{
-                  width: "100%",
-                  height: "320px",
-                  borderRadius: "16px",
-                  position: "relative",
-                  background:
-                    mode === "light"
-                      ? "linear-gradient(135deg, #e0f2fe, #fff)"
-                      : "linear-gradient(135deg, #1e293b, #334155)",
-                  overflow: "hidden",
-                }}
-              >
-                {/* Node 1 */}
-                <Box
-                  sx={{
-                    position: "absolute",
-                    width: "100px",
-                    height: "100px",
-                    borderRadius: "50%",
-                    background: "rgba(37,99,235,0.35)",
-                    top: "20%",
-                    left: "10%",
-                    animation: "float 6s ease-in-out infinite alternate",
-                  }}
-                />
-                {/* Node 2 */}
-                <Box
-                  sx={{
-                    position: "absolute",
-                    width: "80px",
-                    height: "80px",
-                    borderRadius: "50%",
-                    background: "rgba(0,188,212,0.32)",
-                    bottom: "15%",
-                    right: "15%",
-                    animation: "float 8s ease-in-out infinite alternate",
-                  }}
-                />
-                {/* Blockchain Node (Diamond) */}
-                <Box
-                  sx={{
-                    position: "absolute",
-                    width: "70px",
-                    height: "70px",
-                    background: "rgba(255,255,255,0.18)",
-                    border: "2px solid rgba(255,255,255,0.28)",
-                    top: "40%",
-                    left: "50%",
-                    transform: "rotate(45deg)",
-                    animation: "pulse 4s infinite alternate",
-                  }}
-                />
-
-                {/* Connecting Lines (SVG) */}
-                <svg
-                  style={{
-                    position: "absolute",
-                    top: 0,
-                    left: 0,
-                    width: "100%",
-                    height: "100%",
-                    zIndex: 0,
-                  }}
-                >
-                  <line
-                    x1="20%"
-                    y1="30%"
-                    x2="50%"
-                    y2="50%"
-                    stroke="rgba(0,0,0,0.08)"
-                    strokeWidth="2"
-                  >
-                    <animate
-                      attributeName="stroke-opacity"
-                      values="0.08;0.3;0.08"
-                      dur="4s"
-                      repeatCount="indefinite"
-                    />
-                  </line>
-                  <line
-                    x1="80%"
-                    y1="70%"
-                    x2="50%"
-                    y2="50%"
-                    stroke="rgba(0,0,0,0.08)"
-                    strokeWidth="2"
-                  >
-                    <animate
-                      attributeName="stroke-opacity"
-                      values="0.08;0.3;0.08"
-                      dur="5s"
-                      repeatCount="indefinite"
-                    />
-                  </line>
-                </svg>
-              </Box>
-            </Grid>
-
-            {/* About Text */}
-            <Grid item xs={12} md={6}>
-              <Typography variant="h3" gutterBottom>
-                About Us
-              </Typography>
-              <Typography variant="h6" color="text.secondary">
-                ByteWave Techno Solutions is passionate about solving complex
-                challenges with next-gen technology. From AI and Blockchain to
-                Cloud and Mobile, we architect systems designed to scale.
-              </Typography>
-            </Grid>
-          </Grid>
-        </Container>
-      </Box>
-
-      {/* Contact Section */}
-      <Box component="section" id="contact" sx={{ py: 10 }}>
-        <Container maxWidth="sm" sx={{ textAlign: "center" }}>
-          <Typography variant="h3" gutterBottom>
-            Let’s Talk
-          </Typography>
-
-          {/* Contact Form */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              // Clear inputs
-              e.target.reset();
-              // Show notification
-              setSnackbarOpen(true);
+      <Box sx={{ position: "relative", minHeight: "100vh" }}>
+        <GradientParallax />
+        <Box sx={{ position: "relative", zIndex: 2 }}>
+          {/* NAVBAR */}
+          <AppBar
+            position="fixed"
+            elevation={0}
+            color="transparent"
+            sx={{
+              backdropFilter: "blur(10px)",
+              borderBottom: "1px solid rgba(255,255,255,0.05)",
             }}
           >
-            <Stack spacing={3} sx={{ mt: 4 }}>
-              <input
-                type="text"
-                name="name"
-                placeholder="Your Name"
-                required
-                style={{
-                  padding: "12px",
-                  borderRadius: "6px",
-                  border: "1px solid #ccc",
-                }}
-              />
-              <input
-                type="email"
-                name="email"
-                placeholder="Your Email"
-                required
-                style={{
-                  padding: "12px",
-                  borderRadius: "6px",
-                  border: "1px solid #ccc",
-                }}
-              />
-              <textarea
-                name="message"
-                placeholder="Your Message"
-                rows="5"
-                required
-                style={{
-                  padding: "12px",
-                  borderRadius: "6px",
-                  border: "1px solid #ccc",
-                }}
-              ></textarea>
-              <Button variant="contained" size="large" type="submit">
-                Send
-              </Button>
-            </Stack>
-          </form>
-        </Container>
-      </Box>
+            <Toolbar sx={{ justifyContent: "space-between" }}>
+              <Stack direction="row" alignItems="center" spacing={2}>
+                <Fade in={true} timeout={500}>
+                  <img
+                    src={mode === "dark" ? LogoDark : LogoLight}
+                    alt="ByteWave"
+                    style={{
+                      height: 40,
+                      transition: "filter 0.4s ease, opacity 0.4s ease",
+                      filter:
+                        mode === "dark"
+                          ? "drop-shadow(0 0 6px rgba(124,58,237,0.6))"
+                          : "none",
+                    }}
+                  />
+                </Fade>
+                <Typography
+                  variant="subtitle2"
+                  sx={{
+                    color: "text.secondary",
+                    fontWeight: 600,
+                    letterSpacing: "0.5px",
+                  }}
+                >
+                  ByteWave Techno Solutions
+                </Typography>
+              </Stack>
 
-      {/* Snackbar Notification */}
-      <Snackbar
-        open={snackbarOpen}
-        autoHideDuration={10000} // 10 seconds
-        onClose={() => setSnackbarOpen(false)}
-        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
-      >
-        <Alert
-          onClose={() => setSnackbarOpen(false)}
-          severity="success"
-          sx={{ width: "100%" }}
+              {/* Desktop Menu */}
+              <Stack
+                direction="row"
+                alignItems="center"
+                spacing={2}
+                sx={{ display: { xs: "none", sm: "flex" } }}
+              >
+                <Button
+                  onClick={() => scrollToSection("services")}
+                  color="inherit"
+                >
+                  Services
+                </Button>
+                <Button
+                  onClick={() => scrollToSection("contact")}
+                  color="inherit"
+                >
+                  Contact
+                </Button>
+                <IconButton
+                  onClick={() => setMode(mode === "dark" ? "light" : "dark")}
+                  size="small"
+                >
+                  {mode === "dark" ? <LightModeIcon /> : <DarkModeIcon />}
+                </IconButton>
+              </Stack>
+
+              {/* Mobile Hamburger Menu */}
+              <Box sx={{ display: { xs: "flex", sm: "none" } }}>
+                <IconButton
+                  edge="end"
+                  color="inherit"
+                  onClick={() => setDrawerOpen(true)}
+                  size="large"
+                >
+                  <MenuIcon />
+                </IconButton>
+              </Box>
+            </Toolbar>
+          </AppBar>
+
+          {/* Mobile Drawer */}
+          <Drawer
+            anchor="right"
+            open={drawerOpen}
+            onClose={() => setDrawerOpen(false)}
+            PaperProps={{
+              sx: {
+                width: 230,
+                background:
+                  mode === "dark"
+                    ? "rgba(18, 22, 37, 0.95)"
+                    : "rgba(255,255,255,0.95)",
+                backdropFilter: "blur(10px)",
+              },
+            }}
+          >
+            <Box sx={{ p: 3 }}>
+              <Stack spacing={2}>
+                <Button
+                  onClick={() => {
+                    scrollToSection("services");
+                    setDrawerOpen(false);
+                  }}
+                >
+                  Services
+                </Button>
+                <Button
+                  onClick={() => {
+                    scrollToSection("contact");
+                    setDrawerOpen(false);
+                  }}
+                >
+                  Contact
+                </Button>
+                <Button
+                  onClick={() => {
+                    setMode(mode === "dark" ? "light" : "dark");
+                    setDrawerOpen(false);
+                  }}
+                >
+                  Toggle {mode === "dark" ? "Light" : "Dark"} Mode
+                </Button>
+              </Stack>
+            </Box>
+          </Drawer>
+
+          {/* HERO SECTION */}
+          <motion.div
+            id="hero"
+            initial={{ opacity: 0, y: 80 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            transition={{ duration: 1 }}
+            viewport={{ once: true }}
+            style={{
+              minHeight: "100vh",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              textAlign: "center",
+              color: "white",
+              paddingTop: "90px",
+              paddingLeft: "1rem",
+              paddingRight: "1rem",
+            }}
+          >
+            <Container maxWidth="lg">
+              <Typography
+                variant="h2"
+                sx={{
+                  mb: 2,
+                  fontSize: {
+                    xs: "2rem",
+                    sm: "2.8rem",
+                    md: "3.5rem",
+                    lg: "4rem",
+                  },
+                  background: "linear-gradient(90deg,#9F7AEA,#5DE1E6)",
+                  backgroundClip: "text",
+                  WebkitBackgroundClip: "text",
+                  WebkitTextFillColor: "transparent",
+                }}
+              >
+                Engineering Intelligence for Tomorrow
+              </Typography>
+              <Typography
+                variant="h6"
+                sx={{
+                  mb: 4,
+                  fontSize: { xs: "0.95rem", sm: "1.05rem", md: "1.15rem" },
+                  lineHeight: 1.6,
+                  px: { xs: 1, md: 6 },
+                  color: "#d9e3f0",
+                }}
+              >
+                Empowering startups & enterprises through AI, Blockchain, and
+                scalable cloud systems.
+              </Typography>
+              <Stack
+                direction={{ xs: "column", sm: "row" }}
+                justifyContent="center"
+                spacing={2}
+                sx={{ mt: 3 }}
+              >
+                <Button
+                  variant="contained"
+                  size="large"
+                  sx={{ width: { xs: "100%", sm: "auto" }, py: 1.3 }}
+                  onClick={() => scrollToSection("contact")}
+                >
+                  Get in Touch
+                </Button>
+                <Button
+                  variant="outlined"
+                  size="large"
+                  sx={{ width: { xs: "100%", sm: "auto" }, py: 1.3 }}
+                  onClick={() => scrollToSection("services")}
+                >
+                  Explore Services
+                </Button>
+              </Stack>
+            </Container>
+          </motion.div>
+
+          {/* SERVICES SECTION */}
+          <Box
+            id="services"
+            sx={{ py: { xs: 6, md: 10 }, px: { xs: 2, md: 0 } }}
+          >
+            <Container maxWidth="lg">
+              <Typography
+                variant="h3"
+                align="center"
+                sx={{
+                  fontSize: { xs: "1.8rem", sm: "2.2rem", md: "2.8rem" },
+                  mb: 4,
+                }}
+              >
+                Our Expertise
+              </Typography>
+              <Grid
+                container
+                spacing={{ xs: 3, sm: 4, md: 5 }}
+                justifyContent="center"
+              >
+                {services.map((s, i) => (
+                  <Grid item xs={12} sm={6} md={4} key={i}>
+                    <Paper
+                      elevation={6}
+                      sx={{
+                        p: { xs: 2.5, md: 3 },
+                        textAlign: "center",
+                        background: "rgba(255,255,255,0.05)",
+                        backdropFilter: "blur(10px)",
+                        borderRadius: 3,
+                        border: "1px solid rgba(124,58,237,0.2)",
+                        height: "100%",
+                      }}
+                    >
+                      <Box
+                        color="primary.main"
+                        fontSize={{ xs: 36, md: 42 }}
+                        mb={1}
+                      >
+                        {s.icon}
+                      </Box>
+                      <Typography
+                        variant="h6"
+                        sx={{
+                          fontSize: { xs: "1.1rem", md: "1.25rem" },
+                          mb: 1,
+                        }}
+                      >
+                        {s.name}
+                      </Typography>
+                      <Typography
+                        variant="body2"
+                        sx={{
+                          fontSize: { xs: "0.95rem", md: "1rem" },
+                        }}
+                        color="text.secondary"
+                      >
+                        {s.desc}
+                      </Typography>
+                    </Paper>
+                  </Grid>
+                ))}
+              </Grid>
+            </Container>
+          </Box>
+
+          {/* CONTACT SECTION */}
+          <Box
+            id="contact"
+            sx={{ py: { xs: 6, md: 10 }, px: { xs: 2, md: 0 } }}
+          >
+            <Container maxWidth="sm" sx={{ textAlign: "center" }}>
+              <Typography
+                variant="h4"
+                sx={{ fontSize: { xs: "1.6rem", md: "2.2rem" }, mb: 2 }}
+              >
+                Let's Build Together
+              </Typography>
+              <Typography
+                variant="body2"
+                sx={{ color: "text.secondary", mb: { xs: 3, md: 4 } }}
+              >
+                Tell us about your idea — we’ll help make it real.
+              </Typography>
+              <Box component="form" onSubmit={handleContact}>
+                <Stack spacing={2}>
+                  <TextField name="name" label="Your Name" required fullWidth />
+                  <TextField
+                    name="email"
+                    label="Email"
+                    type="email"
+                    required
+                    fullWidth
+                  />
+                  <TextField
+                    name="message"
+                    label="Message"
+                    rows={4}
+                    multiline
+                    required
+                    fullWidth
+                  />
+                  <Button
+                    type="submit"
+                    variant="contained"
+                    size="large"
+                    sx={{ py: 1.3 }}
+                    disabled={submitting}
+                  >
+                    {submitting ? "Sending…" : "Send Message"}
+                  </Button>
+                </Stack>
+              </Box>
+            </Container>
+          </Box>
+
+          {/* FOOTER */}
+          <Box
+            component="footer"
+            sx={{
+              py: 6,
+              textAlign: "center",
+              borderTop: "1px solid rgba(255,255,255,0.08)",
+            }}
+          >
+            <Container maxWidth="lg">
+              <img
+                src={mode === "dark" ? LogoDark : LogoLight}
+                alt="ByteWave"
+                style={{
+                  height: 28,
+                  marginBottom: 8,
+                  transition: "opacity 0.5s ease-in-out",
+                }}
+              />
+              <Typography variant="body2" color="text.secondary">
+                © {new Date().getFullYear()} ByteWave Techno Solutions
+              </Typography>
+            </Container>
+          </Box>
+        </Box>
+
+        {/* Snackbar */}
+        <Snackbar
+          open={snackOpen}
+          autoHideDuration={6000}
+          onClose={() => setSnackOpen(false)}
+          anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
         >
-          Message sent successfully!
-        </Alert>
-      </Snackbar>
+          <Alert severity="success" onClose={() => setSnackOpen(false)}>
+            Thanks — we received your message.
+          </Alert>
+        </Snackbar>
 
-      {/* Footer */}
-      <Box
-        component="footer"
-        sx={{
-          py: 5,
-          backgroundColor: mode === "light" ? "grey.200" : "grey.800",
-          textAlign: "center",
-        }}
-      >
-        <Container maxWidth="lg">
-          <img
-            src={Logo}
-            alt="ByteWave"
-            style={{ height: "30px", marginBottom: "12px" }}
-          />
-
-          <Typography variant="body2" color="text.secondary">
-            © {new Date().getFullYear()} ByteWave Techno Solutions. All Rights
-            Reserved.
-          </Typography>
-        </Container>
+        {/* Floating WhatsApp */}
+        <WhatsAppButton phone="9341622515" />
       </Box>
-
-      {/* Floating Draggable WhatsApp widget */}
-      <DraggableWhatsApp phone={"9341622515"} />
     </ThemeProvider>
   );
 }
